@@ -1,0 +1,20 @@
+{
+  "name": "SnoreGuard 鼾声监测仪",
+  "short_name": "鼾声监测",
+  "description": "手机网页版 24 小时鼾声声学监测 App（隐私模式 · 零音频留存 · 离线可用）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#050914",
+  "theme_color": "#050914",
+  "categories": ["health", "lifestyle", "utilities"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

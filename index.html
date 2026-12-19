@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#050914" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="鼾声监测" />
+  <title>SnoreGuard · 手机鼾声监测 App</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="mobile-app">
+    <!-- Sticky Top App Header -->
+    <header class="app-header no-print">
+      <div class="header-brand">
+        <img src="./icon.svg" alt="SnoreGuard" />
+        <span class="header-title">SnoreGuard</span>
+        <span class="pill live" id="pillStatus">
+          <span class="status-dot" id="liveDot"></span>
+          <span id="pillStatusText">待机</span>
+        </span>
+      </div>
+      <div class="header-actions">
+        <span class="pill privacy" title="仅在手机内存中计算声学指标，不录制、不保存任何原始音频">🔒 零音频</span>
+        <button class="icon-btn" id="btnNightMode" title="床头暗屏省电模式" aria-label="床头暗屏模式">🌙</button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Tab Views -->
+    <main class="app-content">
+      <div class="banner" id="banner">
+        <span id="bannerText"></span>
+        <button class="btn btn-sm" id="btnBannerClose">关闭</button>
+      </div>
+
+      <!-- TAB 1: MONITOR -->
+      <section class="tab-page active" id="tab-monitor">
+        <div class="hero-monitor">
+          <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="pill" id="pillSourceMode">📱 手机本机模式</span>
+            <span class="pill warn" id="pillWakeLock" style="display:none;">🔆 防息屏已开启</span>
+          </div>
+
+          <div class="orb-wrap">
+            <button class="orb-btn" id="btnToggleMonitor" aria-label="开始或停止鼾声监测">
+              <span class="orb-icon" id="orbIcon">🎙️</span>
+              <span class="orb-label" id="orbLabel">开始监测</span>
+              <span class="orb-timer" id="orbTimer">点击调用麦克风</span>
+            </button>
+          </div>
+
+          <div class="live-readout-row">
+            <div><span class="db-big" id="valDb">--.-</span><span class="db-unit">dB</span></div>
+            <span class="badge quiet" id="valStateBadge">未监测</span>
+          </div>
+
+          <div class="bar-track">
+            <div class="bar-fill" id="dbBarFill"></div>
+            <div class="bar-floor-marker" id="dbFloorMarker" title="自适应环境底噪"></div>
+          </div>
+
+          <div class="quick-stats-4">
+            <div class="qs-item">
+              <div class="qs-lbl">环境底噪</div>
+              <div class="qs-val" id="valFloor">-- dB</div>
+            </div>
+            <div class="qs-item">
+              <div class="qs-lbl">鼾声置信</div>
+              <div class="qs-val" id="valScore">0%</div>
+            </div>
+            <div class="qs-item">
+              <div class="qs-lbl">低频占比</div>
+              <div class="qs-val" id="valLowRatio">--%</div>
+            </div>
+            <div class="qs-item">
+              <div class="qs-lbl">本次确认</div>
+              <div class="qs-val" id="valSessionCount">0 次</div>
+            </div>
+          </div>
+
+          <div class="quick-actions-row">
+            <button class="btn btn-sm" id="btnCalibrate" disabled>🎯 5秒底噪校准</button>
+            <button class="btn btn-sm" id="btnNightMode2">🌙 暗屏过夜值守</button>
+          </div>
+        </div>
+
+        <!-- Sensitivity & Quick Sim -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">灵敏度与实时测试</h2>
+            <span class="card-sub" id="deviceHint">未启动</span>
+          </div>
+          <div class="seg-group" id="sensitivityGroup" style="margin-bottom:10px;">
+            <button class="seg-btn" data-sens="low">低敏 (抗干扰)</button>
+            <button class="seg-btn active" data-sens="medium">均衡 (推荐)</button>
+            <button class="seg-btn" data-sens="high">高敏</button>
+          </div>
+          <select id="simSelect" aria-label="内置声源测试">
+            <option value="">🧪 一键试跑内置模拟声源（无需等待睡觉）...</option>
+            <option value="snore_moderate">模拟：中度周期鼾声（应检出）</option>
+            <option value="snore_severe">模拟：重度周期鼾声（应检出）</option>
+            <option value="snore_mild">模拟：轻度周期鼾声（应检出）</option>
+            <option value="fan">模拟：空调/风扇稳态噪声（应过滤）</option>
+            <option value="speech">模拟：人声谈话（应过滤）</option>
+            <option value="claps">模拟：敲击/咳嗽短脉冲（应过滤）</option>
+          </select>
+        </div>
+
+        <!-- Live Spectrum -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">实时频谱（0–2000 Hz）</h2>
+            <span class="card-sub" id="valCentroid">质心 -- Hz</span>
+          </div>
+          <canvas class="chart-canvas" id="canvasSpectrum"></canvas>
+        </div>
+
+        <!-- Live Sound Level Trace -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">实时声强与底噪基线</h2>
+            <span class="card-sub" id="valSnr">信噪比 -- dB</span>
+          </div>
+          <canvas class="chart-canvas" id="canvasWave"></canvas>
+        </div>
+      </section>
+
+      <!-- TAB 2: RECORDS -->
+      <section class="tab-page" id="tab-records">
+        <div class="date-bar no-print">
+          <button class="btn btn-sm" id="btnPrevDay" aria-label="前一天">◀</button>
+          <input type="date" id="datePicker" aria-label="选择日期" />
+          <button class="btn btn-sm" id="btnNextDay" aria-label="后一天">▶</button>
+          <button class="btn btn-sm" id="btnToday">今天</button>
+        </div>
+
+        <div class="seg-group no-print" id="windowSwitch" style="margin-bottom:12px;">
+          <button class="seg-btn active" data-win="night">🌙 跨夜睡眠 (21:00–11:00)</button>
+          <button class="seg-btn" data-win="day">☀️ 全天 24 小时</button>
+        </div>
+
+        <!-- Score Hero -->
+        <div class="score-banner">
+          <div>
+            <div class="kpi-lbl">综合鼾声评分</div>
+            <div class="score-num" id="kpiScore">--</div>
+            <div class="kpi-sub" id="kpiGradeSub" style="margin-top:4px;">等待监测数据</div>
+          </div>
+          <div style="text-align:right;">
+            <span class="badge quiet" id="kpiGradeBadge">暂无数据</span>
+            <div class="kpi-sub" id="windowLabel" style="margin-top:8px;">--</div>
+          </div>
+        </div>
+
+        <!-- 2x2 Mobile KPIs -->
+        <div class="kpi-grid-2">
+          <div class="kpi-tile">
+            <div class="kpi-lbl">累计打鼾时长</div>
+            <div class="kpi-val" id="kpiSnoreDur">0秒</div>
+            <div class="kpi-sub" id="kpiSnorePct">占有效监测 0.0%</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">有效监测时长</div>
+            <div class="kpi-val" id="kpiMonDur">0秒</div>
+            <div class="kpi-sub" id="kpiAmbient">底噪 -- dB</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">确认鼾声 / 发作段</div>
+            <div class="kpi-val" id="kpiCount">0 次</div>
+            <div class="kpi-sub" id="kpiEpisodes">0 个发作段</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">峰值声强 / 最长连续</div>
+            <div class="kpi-val" id="kpiPeak">-- dB</div>
+            <div class="kpi-sub" id="kpiLongest">最长：无</div>
+          </div>
+        </div>
+
+        <!-- Touch Panorama Heatmap -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">分钟级全景热力轴</h2>
+            <span class="card-sub">手指滑动查看每分钟</span>
+          </div>
+          <div class="legend">
+            <span><i class="dot-sq" style="background:#0b1222;border:1px solid #334155;"></i>未监测</span>
+            <span><i class="dot-sq" style="background:#132a3b;"></i>安静</span>
+            <span><i class="dot-sq" style="background:#f59e0b;"></i>轻度</span>
+            <span><i class="dot-sq" style="background:#f97316;"></i>中度</span>
+            <span><i class="dot-sq" style="background:#ef4444;"></i>重度</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas class="chart-canvas" id="canvasTimeline"></canvas>
+            <div class="tooltip" id="tipTimeline"></div>
+          </div>
+        </div>
+
+        <!-- Hourly Distribution -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">分时段打鼾与声强</h2>
+            <span class="card-sub">柱: 分钟 · 线: 峰值/底噪</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas class="chart-canvas" id="canvasHourly"></canvas>
+            <div class="tooltip" id="tipHourly"></div>
+          </div>
+        </div>
+
+        <!-- Mobile Episode Cards -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">鼾声发作段明细</h2>
+            <span class="card-sub" id="episodesSummaryHint">共 0 段</span>
+          </div>
+          <div class="ep-list" id="episodesList">
+            <div class="empty-state">该时段暂无记录，可开启监测或在「趋势」页加载演示数据体验</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: TRENDS -->
+      <section class="tab-page" id="tab-trends">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">近 14 天打鼾趋势</h2>
+            <span class="card-sub">点击任意柱子跳转该日</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas class="chart-canvas" id="canvasTrends"></canvas>
+          </div>
+        </div>
+
+        <div class="kpi-grid-2">
+          <div class="kpi-tile">
+            <div class="kpi-lbl">近 14 天监测天数</div>
+            <div class="kpi-val" id="trendDays">0 天</div>
+            <div class="kpi-sub">有有效监测记录的天数</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">日均打鼾时长</div>
+            <div class="kpi-val" id="trendAvgMin">0 分</div>
+            <div class="kpi-sub" id="trendMaxScore">最高日评分 --</div>
+          </div>
+        </div>
+
+        <div class="card no-print">
+          <div class="card-head">
+            <h2 class="card-title">快速预览演示数据</h2>
+          </div>
+          <p class="setting-desc" style="margin:0 0 10px;">
+            想先看完整 7 天睡眠记录的图表效果？点击下方按钮即可在手机本地生成模拟记录（不影响隐私，随时可在设置中清空）。
+          </p>
+          <button class="btn btn-primary btn-full" id="btnSeedDemo">✨ 生成 7 天演示睡眠记录</button>
+        </div>
+      </section>
+
+      <!-- TAB 4: SETTINGS -->
+      <section class="tab-page" id="tab-settings">
+        <!-- Install PWA -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">📲 安装到手机桌面（PWA App）</h2>
+          </div>
+          <p class="setting-desc" id="installHint" style="margin:0 0 10px;">
+            安装后可像原生 App 一样全屏运行、离线记录。iPhone 用户请点击 Safari 底部「分享」按钮 → 选择「添加到主屏幕」。
+          </p>
+          <button class="btn btn-primary btn-full" id="btnInstallPwa" style="display:none;">⬇️ 一键安装到手机主屏幕</button>
+        </div>
+
+        <!-- Source & Microphone -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">🎙️ 麦克风与数据源</h2>
+          </div>
+          <div class="setting-row">
+            <div class="setting-lbl">运行模式</div>
+            <div class="seg-group" id="modeSwitch">
+              <button class="seg-btn active" data-mode="browser" id="btnModeBrowser">📱 手机本机 (独立 PWA)</button>
+              <button class="seg-btn" data-mode="daemon" id="btnModeDaemon">🖥️ 连接后台服务</button>
+            </div>
+            <div class="setting-desc" id="modeDesc">完全在手机浏览器内独立运行，数据存于手机本地 IndexedDB。</div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-lbl">选择麦克风</div>
+            <select id="deviceSelect" aria-label="选择麦克风设备">
+              <option value="default">手机默认麦克风</option>
+            </select>
+          </div>
+          <div class="setting-row" id="syncRow" style="display:none;">
+            <div class="setting-lbl">跨设备同步</div>
+            <div class="setting-desc">检测到局域网 Python 后台，可将手机本地记录一键合并同步到电脑数据库。</div>
+            <button class="btn btn-full" id="btnSyncServer">☁️ 同步手机记录到后台</button>
+          </div>
+        </div>
+
+        <!-- Reports & Data Backup -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">📄 报告导出与数据备份</h2>
+          </div>
+          <div class="btn-grid-2" style="margin-bottom:8px;">
+            <button class="btn" id="btnExportHtml">📄 离线 HTML 报告</button>
+            <button class="btn" id="btnExportCsv">📊 导出 CSV 表格</button>
+            <button class="btn" id="btnExportJson">💾 备份 JSON</button>
+            <button class="btn" id="btnImportJson">📥 恢复 JSON</button>
+          </div>
+          <input type="file" id="importFileInput" accept="application/json,.json" style="display:none;" />
+          <button class="btn btn-danger btn-full" id="btnClearLocal">🗑️ 清空本机监测记录</button>
+        </div>
+
+        <!-- Mobile Overnight Tips -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">🌙 手机过夜 24h 监测建议</h2>
+          </div>
+          <ul style="margin:0;padding-left:18px;font-size:0.78rem;color:var(--muted);line-height:1.65;">
+            <li><b>连接充电器</b>，将手机放于床头 30–80 cm 处，麦克风朝向自己。</li>
+            <li>启动监测后点击右上角 <b>🌙 暗屏模式</b>：全黑 OLED 屏幕几乎不耗电，并保持网页防息屏锁生效，避免手机锁屏后系统暂停麦克风。</li>
+            <li><b>全程零音频存储</b>：原始声音仅在内存中实时分析后丢弃，每天仅占约 85 KB 空间。</li>
+            <li><b>手机直接调麦要求</b>：手机浏览器需通过 <code>https://</code> 访问才能授权麦克风（可将 <code>web/</code> 免费部署到 Cloudflare Pages / GitHub Pages 获得 HTTPS 网址）。</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom App Tab Bar -->
+    <nav class="bottom-nav no-print" id="bottomNav" aria-label="主导航">
+      <button class="nav-item active" data-tab="monitor">
+        <span class="nav-icon">🎙️</span>
+        <span>监测</span>
+      </button>
+      <button class="nav-item" data-tab="records">
+        <span class="nav-icon">📊</span>
+        <span>记录</span>
+      </button>
+      <button class="nav-item" data-tab="trends">
+        <span class="nav-icon">📈</span>
+        <span>趋势</span>
+      </button>
+      <button class="nav-item" data-tab="settings">
+        <span class="nav-icon">⚙️</span>
+        <span>设置</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Bedside OLED Night Dim Mode Overlay -->
+  <div class="night-overlay" id="nightOverlay" title="轻触任意位置退出暗屏模式">
+    <div class="night-clock" id="nightClock">00:00</div>
+    <div class="night-stat">
+      <span class="status-dot" id="nightDot"></span>
+      <span id="nightStatText">正在监测 · 零音频留存</span>
+    </div>
+    <div class="night-tip">轻触屏幕任意位置退出暗屏</div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
